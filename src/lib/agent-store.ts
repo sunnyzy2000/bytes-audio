@@ -39,6 +39,9 @@ export interface CallLogEntry {
 const AGENT_STORAGE_KEY = 'bytes-audio-agents';
 const CALL_STORAGE_KEY = 'bytes-audio-calls';
 
+type MemoryStore = Record<string, unknown>;
+const memoryStore = (globalThis as typeof globalThis & { __bytesAudioStore?: MemoryStore }).__bytesAudioStore ??= {};
+
 const sampleAgents: Agent[] = [
   {
     id: 'agent-sophia',
@@ -112,24 +115,37 @@ const sampleCalls: CallLogEntry[] = [
 ];
 
 function readStorage<T>(key: string, fallback: T): T {
-  if (typeof window === 'undefined') {
-    return fallback;
+  if (typeof window !== 'undefined' && typeof window.localStorage !== 'undefined') {
+    try {
+      const raw = window.localStorage.getItem(key);
+      if (raw) {
+        const parsed = JSON.parse(raw) as T;
+        memoryStore[key] = parsed;
+        return parsed;
+      }
+    } catch {
+      // fall back to memory store below
+    }
   }
 
-  try {
-    const raw = window.localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : fallback;
-  } catch {
-    return fallback;
+  const cachedValue = memoryStore[key];
+  if (cachedValue !== undefined) {
+    return cachedValue as T;
   }
+
+  return fallback;
 }
 
 function writeStorage<T>(key: string, value: T) {
-  if (typeof window === 'undefined') {
-    return;
+  if (typeof window !== 'undefined' && typeof window.localStorage !== 'undefined') {
+    try {
+      window.localStorage.setItem(key, JSON.stringify(value));
+    } catch {
+      // continue with memory fallback
+    }
   }
 
-  window.localStorage.setItem(key, JSON.stringify(value));
+  memoryStore[key] = value;
 }
 
 export function getStoredAgents(): Agent[] {
