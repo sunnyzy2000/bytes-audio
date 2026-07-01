@@ -1,0 +1,81 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String?
+  plan         Plan     @default(STARTER)
+  minutesUsed  Int      @default(0)
+  minutesLimit Int      @default(100)
+  agents       Agent[]
+  calls        Call[]
+  createdAt    DateTime @default(now())
+}
+
+model Agent {
+  id           String      @id @default(cuid())
+  userId       String
+  user         User        @relation(fields: [userId], references: [id])
+  name         String
+  type         AgentType
+  voiceId      String
+  systemPrompt String      @db.Text
+  config       Json
+  phoneNumbers PhoneNumber[]
+  calls        Call[]
+  isActive     Boolean     @default(true)
+  createdAt    DateTime    @default(now())
+}
+
+model PhoneNumber {
+  id          String   @id @default(cuid())
+  number      String   @unique
+  twilioSid   String   @unique
+  agentId     String?
+  agent       Agent?   @relation(fields: [agentId], references: [id])
+  userId      String
+  countryCode String
+  createdAt   DateTime @default(now())
+}
+
+model Call {
+  id           String     @id @default(cuid())
+  agentId      String
+  agent        Agent      @relation(fields: [agentId], references: [id])
+  userId       String
+  user         User       @relation(fields: [userId], references: [id])
+  twilioSid    String?    @unique
+  direction    Direction
+  status       CallStatus
+  callerNumber String?
+  durationSecs Int?
+  recordingUrl String?
+  transcript   Json?
+  summary      String?    @db.Text
+  sentiment    Float?
+  startedAt    DateTime?
+  endedAt      DateTime?
+  createdAt    DateTime   @default(now())
+}
+
+model Contact {
+  id        String   @id @default(cuid())
+  userId    String
+  name      String?
+  phone     String
+  notes     String?  @db.Text
+  tags      String[]
+  createdAt DateTime @default(now())
+}
+
+enum AgentType { RECEPTIONIST COMPANION }
+enum Direction { INBOUND OUTBOUND }
+enum CallStatus { QUEUED IN_PROGRESS COMPLETED FAILED }
+enum Plan { STARTER PRO BUSINESS ENTERPRISE }
